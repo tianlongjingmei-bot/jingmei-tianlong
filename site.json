@@ -1,0 +1,11 @@
+{
+  "title": "補習班網站",
+  "description": "景美天龍為台北文山區國高中生與家長提供真一對一補習資訊，介紹課程、教學優勢與常見問題，並可預約諮詢或聯絡教室。",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
