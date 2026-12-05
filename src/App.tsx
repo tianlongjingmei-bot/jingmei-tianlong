@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 const LINE = "https://line.me/ti/p/nzyn3LD2FN";
 const FACEBOOK = "https://www.facebook.com/Jingmeitianlong";
 const MAP = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("台北市文山區樟新街9號1樓")}`;
-const LOGO_SRC = "/jingmei-tianlong/images/tian-long-logo.webp";
+const LOGO_SRC = "https://tianlongjingmei-bot.github.io/jingmei-tianlong/images/tian-long-logo.webp";
 
 function Icon({ name, size = 22 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
