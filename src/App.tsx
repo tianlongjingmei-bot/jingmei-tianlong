@@ -555,7 +555,7 @@ export default function App() {
               <div className="teaching-visual">
                 <div className="school-photo">
                   <img
-                    src="/jingmei-tianlong/images/one-on-one.webp"
+                    src="https://tianlongjingmei-bot.github.io/jingmei-tianlong/images/one-on-one.webp"
                     alt="老師與學生面對面進行一對一課業指導"
                     width="1448"
                     height="1086"
