@@ -386,7 +386,7 @@ export default function App() {
               <div className="visual-caption">EVERY STUDENT. THEIR OWN WAY.</div>
               <div className="school-photo hero-photo">
                 <img
-                  src="/jingmei-tianlong/images/students.webp"
+                  src="https://tianlongjingmei-bot.github.io/jingmei-tianlong/images/students.webp"
                   alt="三位學生在明亮教室中一起討論課業"
                   width="1200"
                   height="896"
