@@ -1,8 +1,15 @@
 {
-  "title": "補習班網站",
-  "description": "景美天龍為台北文山區國高中生與家長提供真一對一補習資訊，介紹課程、教學優勢與常見問題，並可預約諮詢或聯絡教室。",
-  "robots": {
-    "index": false
+  "title": "景美天龍一對一｜文山區國高中專業教師個別教學",
+  "description": "景美天龍一對一教學，位於台北市文山區，提供國高中英文、數學、自然個別化課程。由專業授課教師親自教學，真正一對一，非大學生授課。依學生程度精準補強弱點，課程不綁約，歡迎預約諮詢。",
+  "language": "zh-TW",
+  "icons": {
+    "icon": "/.figma/make/favicon.png"
+  },
+  "openGraph": {
+    "image": "/.figma/make/social-image.png"
+  },
+  "customScripts": {
+    "headStart": "<meta name=\"google-site-verification\" content=\"Kk-kFvv58LGW_GYLAJgp_6gFIyRn8E-P89w48afmIJw\" />"
   },
   "accessibility": {
     "addBypassLinks": false,

@@ -1,808 +1,654 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type WheelEvent as ReactWheelEvent } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
+const LINE = "https://line.me/ti/p/nzyn3LD2FN";
+const FACEBOOK = "https://www.facebook.com/Jingmeitianlong";
+const MAP = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("台北市文山區樟新街9號1樓")}`;
+const LOGO_SRC = "/images/tian-long-logo.webp";
 
-
-const stages = [
-  { number: '01', title: '了解目前程度', description: '先從學生目前的學習狀況與課業困難開始，釐清需要協助的地方。', detail: '看見起點' },
-  { number: '02', title: '分析學習弱點', description: '依照學生的問題與需求，找出觀念、題型或學習節奏上的加強重點。', detail: '找到關鍵' },
-  { number: '03', title: '規劃個人內容', description: '依學生程度安排教學內容，搭配老師自編講義，讓學習更聚焦。', detail: '安排方向' },
-  { number: '04', title: '一對一教學調整', description: '由老師親自教學，依課堂理解情況即時回應問題並調整進度。', detail: '即時回應' },
-  { number: '05', title: '追蹤與檢視進步', description: '持續留意學習狀況，檢視理解與練習成果，再討論後續安排。', detail: '持續前進' },
-]
-
-function LearningJourney() {
-  const [active, setActive] = useState(0)
-  const stepsRef = useRef<Array<HTMLElement | null>>([])
-
-  useEffect(() => {
-    const elements = stepsRef.current.filter((element): element is HTMLElement => element !== null)
-    if (!('IntersectionObserver' in window) || elements.length === 0) return
-
-    const observer = new IntersectionObserver((entries) => {
-      const visible = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((a, b) => Math.abs(a.boundingClientRect.top - window.innerHeight * 0.5) - Math.abs(b.boundingClientRect.top - window.innerHeight * 0.5))[0]
-      if (visible) setActive(Number(visible.target.getAttribute('data-stage')))
-    }, { rootMargin: '-38% 0px -42% 0px', threshold: 0 })
-
-    elements.forEach((element) => observer.observe(element))
-    return () => observer.disconnect()
-  }, [])
-
-  return (
-    <section className="journey-section" id="learning-journey" aria-labelledby="journey-title">
-      <div className="container">
-        <div className="journey-heading">
-          <span className="eyebrow"><span /> 個人化教學流程</span>
-          <h2 id="journey-title">從理解需求開始，<em>一步步陪學生前進</em></h2>
-          <p>每位學生的起點不同，教學安排也會依照實際學習需求調整。</p>
-        </div>
-        <div className="journey-layout">
-          <aside className="journey-visual" aria-live="polite">
-            <div className="journey-visual-top"><span>學習階段</span><span>0{active + 1} / 05</span></div>
-            <div className="journey-orbit" aria-hidden="true">
-              <span className="orbit-ring ring-one" />
-              <span className="orbit-ring ring-two" />
-              <span className="orbit-dot" />
-              <strong>{stages[active].number}</strong>
-            </div>
-            <p className="journey-detail">{stages[active].title}</p>
-            <span className="journey-detail-caption">{stages[active].detail}</span>
-            <div className="journey-progress" aria-label={`目前第 ${active + 1} 階段，共五階段`}>
-              {stages.map((stage, index) => <span className={index <= active ? 'is-active' : ''} key={stage.number} />)}
-            </div>
-          </aside>
-          <div className="journey-steps">
-            {stages.map((stage, index) => (
-              <article
-                aria-current={index === active ? 'step' : undefined}
-                className={`journey-step ${index === active ? 'is-active' : ''}`}
-                data-stage={index}
-                key={stage.number}
-                ref={(element) => { stepsRef.current[index] = element }}
-              >
-                <span className="journey-step-number">{stage.number}</span>
-                <div><h3>{stage.title}</h3><p>{stage.description}</p></div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-
-
-type CarouselImage = {
-  src: string
-  alt: string
-  caption: string
-}
-
-type ParallaxCarouselProps = {
-  images: CarouselImage[]
-  imageWidth?: number
-  imageHeight?: number
-  borderRadius?: number | string
-  gap?: number
-  parallaxIntensity?: number
-  dragSensitivity?: number
-  wheelSensitivity?: number
-  loop?: boolean
-  autoplaySpeed?: number
-  pauseOnHover?: boolean
-  showProgress?: boolean
-  className?: string
-}
-
-function ParallaxCarousel({
-  images,
-  imageWidth = 430,
-  imageHeight = 500,
-  borderRadius = '2px 40px 2px 40px',
-  gap = 18,
-  parallaxIntensity = 18,
-  dragSensitivity = 1,
-  wheelSensitivity = 1,
-  loop = true,
-  autoplaySpeed = 0,
-  pauseOnHover = true,
-  showProgress = true,
-  className = '',
-}: ParallaxCarouselProps) {
-  const trackRef = useRef<HTMLDivElement>(null)
-  const dragRef = useRef({ active: false, startX: 0, startScroll: 0, lastX: 0, lastTime: 0, velocity: 0 })
-  const frameRef = useRef<number | null>(null)
-  const inertiaRef = useRef<number | null>(null)
-  const imageRefs = useRef<Array<HTMLImageElement | null>>([])
-  const [progress, setProgress] = useState(0)
-
-  useEffect(() => {
-    const track = trackRef.current
-    if (!track) return
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-
-    let frame = 0
-    const updateParallax = () => {
-      if (frame) return
-      frame = requestAnimationFrame(() => {
-        if (reducedMotion.matches) {
-          imageRefs.current.forEach((image) => { if (image) image.style.transform = 'none' })
-          frame = 0
-          return
-        }
-        const center = track.scrollLeft + track.clientWidth / 2
-        imageRefs.current.forEach((image) => {
-          const card = image?.parentElement
-          if (!image || !card) return
-          const delta = (card.offsetLeft + card.offsetWidth / 2 - center) / track.clientWidth
-          image.style.transform = `scale(1.08) translate3d(${Math.max(-1, Math.min(1, delta)) * parallaxIntensity}px, 0, 0)`
-        })
-        frame = 0
-      })
-    }
-
-    track.addEventListener('scroll', updateParallax, { passive: true })
-    reducedMotion.addEventListener('change', updateParallax)
-    updateParallax()
-    return () => {
-      track.removeEventListener('scroll', updateParallax)
-      reducedMotion.removeEventListener('change', updateParallax)
-      if (frame) cancelAnimationFrame(frame)
-    }
-  }, [images, parallaxIntensity])
-
-  useEffect(() => () => {
-    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current)
-    if (inertiaRef.current !== null) cancelAnimationFrame(inertiaRef.current)
-  }, [])
-
-  useEffect(() => {
-    if (autoplaySpeed <= 0 || images.length < 2) return
-    const track = trackRef.current
-    if (!track) return
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const timer = window.setInterval(() => {
-      if (reducedMotion.matches || (pauseOnHover && track.matches(':hover')) || dragRef.current.active) return
-      const max = track.scrollWidth - track.clientWidth
-      if (loop && track.scrollLeft >= max - 4) track.scrollTo({ left: 0, behavior: 'smooth' })
-      else track.scrollBy({ left: imageWidth + gap, behavior: 'smooth' })
-    }, autoplaySpeed)
-    return () => window.clearInterval(timer)
-  }, [autoplaySpeed, gap, imageWidth, images.length, loop, pauseOnHover])
-
-  const scheduleProgress = () => {
-    if (frameRef.current !== null) return
-    frameRef.current = requestAnimationFrame(() => {
-      frameRef.current = null
-      const track = trackRef.current
-      if (track) setProgress(track.scrollLeft / Math.max(1, track.scrollWidth - track.clientWidth))
-    })
-  }
-
-  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === 'touch') return
-    if (inertiaRef.current !== null) cancelAnimationFrame(inertiaRef.current)
-    dragRef.current = { active: true, startX: event.clientX, startScroll: event.currentTarget.scrollLeft, lastX: event.clientX, lastTime: performance.now(), velocity: 0 }
-    event.currentTarget.setPointerCapture(event.pointerId)
-    event.currentTarget.classList.add('is-dragging')
-  }
-
-  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current.active) return
-    const now = performance.now()
-    const elapsed = Math.max(1, now - dragRef.current.lastTime)
-    dragRef.current.velocity = (dragRef.current.lastX - event.clientX) * dragSensitivity / elapsed
-    dragRef.current.lastX = event.clientX
-    dragRef.current.lastTime = now
-    event.currentTarget.scrollLeft = dragRef.current.startScroll - (event.clientX - dragRef.current.startX) * dragSensitivity
-  }
-
-  const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
-    dragRef.current.active = false
-    event.currentTarget.classList.remove('is-dragging')
-    let velocity = dragRef.current.velocity * 16
-    const track = event.currentTarget
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const coast = () => {
-      if (Math.abs(velocity) < 0.35) return
-      track.scrollLeft += velocity
-      velocity *= 0.94
-      inertiaRef.current = requestAnimationFrame(coast)
-    }
-    if (Math.abs(velocity) >= 0.35) inertiaRef.current = requestAnimationFrame(coast)
-  }
-
-  const onWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
-    const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
-    if (!delta) return
-    event.preventDefault()
-    event.currentTarget.scrollLeft += delta * wheelSensitivity
-  }
-
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const track = event.currentTarget
-    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-      event.preventDefault()
-      track.scrollBy({ left: (event.key === 'ArrowRight' ? 1 : -1) * (imageWidth + gap), behavior: 'smooth' })
-    }
-  }
-
-  return (
-    <div className={`parallax-carousel ${className}`}>
-      <div
-        ref={trackRef}
-        aria-label="教學環境照片"
-        className="parallax-track"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        onWheel={onWheel}
-        onKeyDown={onKeyDown}
-        onScroll={scheduleProgress}
-        role="region"
-        tabIndex={0}
-        style={{ gap, '--carousel-radius': borderRadius, '--carousel-width': `${imageWidth}px`, '--carousel-height': `${imageHeight}px` } as CSSProperties}
-      >
-        {images.map((image, index) => (
-          <figure className="parallax-slide" key={image.src}>
-            <img
-              ref={(element) => { imageRefs.current[index] = element }}
-              src={image.src}
-              alt={image.alt}
-              loading="lazy"
-              draggable={false}
-            />
-            <figcaption>{image.caption}</figcaption>
-          </figure>
-        ))}
-      </div>
-      {showProgress && (
-        <div className="carousel-progress" aria-hidden="true">
-          <span className="carousel-progress-bar" role="progressbar" aria-label="輪播瀏覽進度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}><span style={{ transform: `scaleX(${Math.min(1, Math.max(0.08, progress || 0.08))})` }} /></span>
-          <small>拖曳探索教學現場</small>
-        </div>
-      )}
-    </div>
-  )
-}
-
-
-const LINE_URL = 'https://line.me/ti/p/nzyn3LD2FN'
-const PHONE_URL = 'tel:0286615550'
-const MAP_URL =
-  'https://www.google.com/maps/search/?api=1&query=' +
-  encodeURIComponent('台北市文山區樟新街9號1樓')
-const FB_URL = 'https://www.facebook.com/Jingmeitianlong'
-
-const teachingImages: CarouselImage[] = [
-  { src: '/images/students.jpg', alt: '國高中學生一起專注討論課業', caption: '專注投入，建立學習節奏' },
-  { src: '/images/one-on-one.jpg', alt: '老師與學生面對面進行個別教學', caption: '依照學生需求安排一對一教學' },
-]
-
-type IconName =
-  | 'arrow'
-  | 'check'
-  | 'chevron'
-  | 'clock'
-  | 'facebook'
-  | 'line'
-  | 'map'
-  | 'menu'
-  | 'phone'
-  | 'shield'
-  | 'target'
-  | 'user'
-  | 'x'
-
-function Icon({
-  name,
-  className = 'size-5',
-}: {
-  name: IconName
-  className?: string
-}) {
-  const paths: Record<IconName, ReactNode> = {
-    arrow: (
+function Icon({ name, size = 22 }: { name: string; size?: number }) {
+  const paths: Record<string, ReactNode> = {
+    arrow: <path d="M4 12h16m-6-6 6 6-6 6" />,
+    book: (
       <>
-        <path d="M5 12h14" />
-        <path d="m13 6 6 6-6 6" />
+        <path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14" />
+        <path d="M6 9h3m6 0h3" />
       </>
     ),
-    check: <path d="m5 12 4 4L19 6" />,
-    chevron: <path d="m6 9 6 6 6-6" />,
-    clock: (
+    chat: (
       <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 2" />
-      </>
-    ),
-    facebook: (
-      <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M14.5 8.2h-1.2c-1 0-1.3.6-1.3 1.3V12h2.3l-.4 2.4H12V20" />
-        <path d="M9.5 12H12" />
-      </>
-    ),
-    line: (
-      <>
-        <path d="M20 11.4c0 4-3.6 7.2-8 7.2-.8 0-1.5-.1-2.2-.3L5 20l1.3-3.5A6.8 6.8 0 0 1 4 11.4c0-4 3.6-7.2 8-7.2s8 3.2 8 7.2Z" />
-        <path d="M8.2 9.5v3.4h1.6M11 12.9V9.5m1.7 3.4V9.5l2.1 3.4V9.5m1.2 0v3.4h2" />
-      </>
-    ),
-    map: (
-      <>
-        <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
-        <circle cx="12" cy="10" r="2.5" />
-      </>
-    ),
-    menu: (
-      <>
-        <path d="M4 7h16M4 12h16M4 17h16" />
-      </>
-    ),
-    phone: (
-      <path d="M8.5 3.5 6 4.7c-.8.4-1.1 1.3-.8 2.1 2.1 5.4 6.5 9.8 11.9 12 .8.3 1.7 0 2.1-.8l1.2-2.5-4.1-2-1.1 1.8c-2.8-1.3-5.2-3.7-6.5-6.5l1.8-1.1-2-4.2Z" />
-    ),
-    shield: (
-      <>
-        <path d="M12 3 5 6v5c0 4.6 2.8 8 7 10 4.2-2 7-5.4 7-10V6l-7-3Z" />
-        <path d="m9 12 2 2 4-5" />
+        <path d="M21 11a9 9 0 0 1-9 9H3l1.5-4A9 9 0 1 1 21 11Z" />
+        <path d="M8 11h.01M12 11h.01M16 11h.01" />
       </>
     ),
     target: (
       <>
-        <circle cx="12" cy="12" r="8" />
-        <circle cx="12" cy="12" r="3" />
-        <path d="m14 10 6-6M16 4h4v4" />
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="12" r="5" />
+        <path d="m12 12 8-8" />
       </>
     ),
-    user: (
+    heart: <path d="m12 20-8-8C-2 5 7-1 12 6c5-7 14-1 8 6Z" />,
+    spark: <path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z" />,
+    cap: (
       <>
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4.8 21a7.2 7.2 0 0 1 14.4 0" />
+        <path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v6c4 3 8 3 12 0v-6m4-2v7" />
       </>
     ),
-    x: <path d="m5 5 14 14M19 5 5 19" />,
-  }
-
+    person: (
+      <>
+        <circle cx="12" cy="7" r="4" />
+        <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+      </>
+    ),
+    pin: (
+      <>
+        <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" />
+        <circle cx="12" cy="10" r="2.5" />
+      </>
+    ),
+    check: <path d="m5 12 4 4L19 6" />,
+    plus: <path d="M12 5v14M5 12h14" />,
+    menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+    close: <path d="m6 6 12 12M6 18 18 6" />,
+    chart: (
+      <>
+        <path d="M4 3v17h17M8 15l4-5 4 2 5-7" />
+      </>
+    ),
+    calendar: (
+      <>
+        <rect x="3" y="5" width="18" height="16" rx="3" />
+        <path d="M7 3v4m10-4v4M3 11h18m-13 5h2m4 0h2" />
+      </>
+    ),
+    phone: <path d="m7 3 3 5-3 3c2 3 3 4 6 6l3-3 5 3c-1 7-7 4-11 1C5 15-1 6 7 3Z" />,
+    facebook: <path d="M14 22V13h3l1-4h-4V6c0-1 1-2 2-2h2V1h-3c-4 0-5 2-5 5v3H7v4h3v9" />,
+    image: (
+      <>
+        <rect x="3" y="3" width="18" height="18" rx="3" />
+        <circle cx="8" cy="8" r="1.5" />
+        <path d="m3 17 6-6 4 4 3-3 5 5" />
+      </>
+    ),
+  };
   return (
     <svg
-      aria-hidden="true"
-      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
+      strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
-      strokeWidth="1.8"
-      viewBox="0 0 24 24"
+      aria-hidden="true"
     >
-      {paths[name]}
+      {paths[name] || paths.spark}
     </svg>
-  )
+  );
 }
 
-const navItems = [
-  ['6大優勢對比', '#compare'],
-  ['一對一教學', '#one-on-one'],
-  ['國高中課程', '#courses'],
-  ['常見問題', '#faq'],
-  ['聯絡我們', '#contact'],
-]
-
-const comparisons = [
-  {
-    title: '教學比例',
-    icon: 'user' as IconName,
-    ours: '100% 一對一教學，老師全程專注於單一學生',
-    theirs: '名為個別指導，實際上卻是 1 對 3，老師需要輪流指導不同學生',
-  },
-  {
-    title: '有效教學時間',
-    icon: 'clock' as IconName,
-    ours: '完整個人教學時間，遇到問題能即時提問與解答',
-    theirs: '實際教學時間僅約三分之一，其餘時間多半需要自行寫題目',
-  },
-  {
-    title: '師資背景',
-    icon: 'shield' as IconName,
-    ours: '專業上台老師親授，熟悉國高中課程與命題趨勢',
-    theirs: '兼職大學生授課，師資流動率較高，教學品質較難維持一致',
-  },
-  {
-    title: '教材規劃',
-    icon: 'target' as IconName,
-    ours: '老師獨家自編講義，依照學生弱點安排教學內容',
-    theirs: '使用市售參考書或學校講義，較缺乏個別化教材規劃',
-  },
-  {
-    title: '合約收費',
-    icon: 'check' as IconName,
-    ours: '不綁約、不強迫買斷堂數，依照實際需求彈性安排',
-    theirs: '通常需要預先購買較多堂數，課程與退費彈性較低',
-  },
-  {
-    title: '學習環境',
-    icon: 'shield' as IconName,
-    ours: '專為國高中學生規劃的學習空間，環境單純安靜',
-    theirs: '國小安親班與國高中課程共用空間，學生年齡層較多，環境較容易受到干擾',
-  },
-]
-
-const suitableFor = [
-  '大班上課跟不上老師進度',
-  '在其他補習班上課，卻缺乏個別指導',
-  '國中理化或高中數學觀念不扎實',
-  '段考前需要加強弱點',
-  '希望透過自主編排講義提升成績',
-  '不敢在大班課堂上主動發問',
-]
-
-const faqs = [
-  {
-    question: '景美天龍提供哪些課程？',
-    answer: '主要提供國中與高中階段的英文、數學及自然等學科課程，詳細開班資訊可透過 LINE 洽詢。',
-  },
-  {
-    question: '一對一教學和一般團體班有什麼不同？',
-    answer: '一對一教學可以依學生的程度、學習需求與目標，更有彈性地安排課程內容，將重點放在個人需要加強的部分。',
-  },
-  {
-    question: '如果不知道自己適合哪種課程怎麼辦？',
-    answer: '可以先與我們聯絡，說明目前年級、學習情況及希望改善的問題，再進一步討論合適的學習安排。',
-  },
-  {
-    question: '如何了解一對一教學的時間與費用？',
-    answer: '歡迎透過官方 LINE 或電話詢問，實際課程安排與收費依諮詢內容說明。',
-  },
-]
+function ExternalLink({
+  href = LINE,
+  className = "",
+  children,
+}: {
+  href?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <a href={href} className={className} target="_blank" rel="noopener noreferrer">
+      {children}
+      <span className="sr-only">（另開新視窗）</span>
+    </a>
+  );
+}
 
 function Brand() {
   return (
-    <a aria-label="景美天龍首頁" className="brand" href="#top">
-      <span className="brand-mark">天龍</span>
-      <span className="brand-copy">
-        <strong>景美天龍</strong>
+    <a href="#home" className="brand" aria-label="景美天龍，回到首頁">
+      <img
+        className="original-logo"
+        src={LOGO_SRC}
+        alt="景美天龍 LOGO"
+        width="1414"
+        height="2000"
+      />
+      <span className="brand-name">
+        景美天龍<span>國高中專業升學輔導</span>
       </span>
     </a>
-  )
+  );
 }
 
-function App() {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [openFaq, setOpenFaq] = useState(0)
+const features = [
+  {
+    icon: "person",
+    title: "上台老師親自授課",
+    text: "絕對了解學生需求，非大學生授課。一對一就是一對一，而非一對三。",
+  },
+  {
+    icon: "book",
+    title: "專屬學習規劃",
+    text: "從學生目前的學習程度與目標出發，規劃合適的教學內容，不必完全受限於團體課程進度。",
+  },
+  {
+    icon: "target",
+    title: "精準找出學習弱點",
+    text: "透過課堂互動、題目練習及錯誤分析，了解學生容易卡住的觀念，針對問題進行補強。",
+  },
+  {
+    icon: "chat",
+    title: "充分互動，即時解惑",
+    text: "在一對一的學習環境中，學生能更自在地提出疑問，老師也能依照理解狀況即時調整說明方式。",
+  },
+  {
+    icon: "chart",
+    title: "追蹤學習狀況，持續調整",
+    text: "透過練習成果與學習表現，檢視觀念是否真正理解，並依照學生的進步狀況調整後續學習方向。",
+  },
+  {
+    icon: "calendar",
+    title: "課程不綁約，學習安排更有彈性",
+    subtitle: "學習由你決定，不被長期合約限制。",
+    text: "景美天龍重視每位學生不同階段的學習需求，因此一對一課程採不綁約方式，讓學生能依照自己的學習目標、課業狀況及時間安排，彈性規劃學習。",
+    extra: "無論是短期段考加強、特定章節補強，或持續性的學科輔導，都能找到適合自己的學習節奏。",
+  },
+];
+const suitable = [
+  "基礎較弱，希望重新建立完整觀念的學生",
+  "學校進度較快，需要額外協助的學生",
+  "有特定章節或題型需要加強的學生",
+  "希望針對段考進行重點準備的學生",
+  "已有一定基礎，希望挑戰進階題型的學生",
+  "在團體課程中比較不敢發問的學生",
+];
+const faqs = [
+  [
+    "景美天龍提供哪些課程？",
+    "主要提供國中與高中階段的英文、數學及自然等學科課程，詳細開班資訊可透過 LINE 洽詢。",
+  ],
+  [
+    "一對一教學和一般團體班有什麼不同？",
+    "一對一教學可以依學生的程度、學習需求與目標，更有彈性地安排課程內容，將重點放在個人需要加強的部分。",
+  ],
+  [
+    "如果不知道自己適合哪種課程怎麼辦？",
+    "可以先與我們聯絡，說明目前年級、學習情況及希望改善的問題，再進一步討論合適的學習安排。",
+  ],
+  [
+    "如何了解一對一教學的時間與費用？",
+    "歡迎透過官方 LINE 或電話詢問，實際課程安排與收費依諮詢內容說明。",
+  ],
+];
 
+export default function App() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("in-view");
+            observer.unobserve(entry.target);
+          }
+        }),
+      { threshold: 0.06 },
+    );
+    root.current?.querySelectorAll("[data-reveal]").forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, []);
   return (
-    <div id="top" className="min-h-screen overflow-x-hidden bg-[#faf8f3] text-[#1f2937]">
+    <div ref={root}>
+      <a href="#main" className="skip-link">
+        跳至主要內容
+      </a>
       <header className="site-header">
         <div className="container header-inner">
           <Brand />
-          <nav aria-label="主要導覽" className="desktop-nav">
-            {navItems.map(([label, href]) => (
-              <a key={href} href={href}>
-                {label}
+          <nav
+            id="main-navigation"
+            className={`navigation ${menuOpen ? "open" : ""}`}
+            aria-label="主要導覽"
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setMenuOpen(false);
+            }}
+          >
+            {[
+              ["關於天龍", "#about"],
+              ["國中部", "#junior"],
+              ["高中部", "#senior"],
+              ["一對一教學", "#individual"],
+              ["常見問題", "#faq"],
+              ["聯絡我們", "#contact"],
+            ].map(([text, href]) => (
+              <a key={href} href={href} onClick={() => setMenuOpen(false)}>
+                {text}
               </a>
             ))}
           </nav>
-          <a className="header-cta" href={LINE_URL} rel="noreferrer" target="_blank">
-            <Icon name="line" />
-            LINE 諮詢
-          </a>
+          <ExternalLink className="button button-primary header-cta">
+            <Icon name="chat" size={17} /> 課程諮詢
+          </ExternalLink>
           <button
+            className="menu-toggle"
+            aria-label={menuOpen ? "關閉選單" : "開啟選單"}
+            aria-controls="main-navigation"
             aria-expanded={menuOpen}
-            aria-label={menuOpen ? '關閉選單' : '開啟選單'}
-            className="menu-button"
-            onClick={() => setMenuOpen((value) => !value)}
-            type="button"
+            onClick={() => setMenuOpen(!menuOpen)}
           >
-            <Icon name={menuOpen ? 'x' : 'menu'} className="size-7" />
+            <Icon name={menuOpen ? "close" : "menu"} />
           </button>
         </div>
-        {menuOpen && (
-          <nav aria-label="手機導覽" className="mobile-nav">
-            {navItems.map(([label, href]) => (
-              <a key={href} href={href} onClick={() => setMenuOpen(false)}>
-                {label}
-                <Icon name="arrow" />
-              </a>
-            ))}
-          </nav>
-        )}
       </header>
 
-      <main>
-        <section className="hero">
-          <div className="hero-glow" />
+      <main id="main">
+        <section className="hero" id="home">
           <div className="container hero-grid">
-            <div className="hero-copy">
+            <div className="hero-content">
+              <div className="eyebrow">
+                <span /> 在景美，找到適合自己的學習步調
+              </div>
               <h1>
-                別花一對一的錢<br />
-                只買到 <em>1/3</em> 的時間
+                每個學生，
+                <br />
+                都值得擁有
+                <br />
+                <span>最適合自己的</span>
+                <br />
+                學習方式。
               </h1>
-              <p className="hero-lead">
-                不派大學生、不綁約、不混國小生，專業上台老師親授，搭配獨家自編講義，專為國高中學生規劃個別指導課程
+              <p>
+                從基礎建立到進階突破，景美天龍陪伴每位學生找到適合自己的學習節奏，讓努力更有方向，讓進步逐漸看得見。
               </p>
-              <div className="hero-actions">
-                <a className="button button-primary" href={LINE_URL} rel="noreferrer" target="_blank">
-                  <Icon name="line" />
-                  LINE 預約免費弱點診斷
-                  <Icon name="arrow" />
+              <div className="actions">
+                <a className="button button-primary" href="#courses">
+                  了解我們的課程 <Icon name="arrow" size={18} />
                 </a>
-                <a className="button button-outline" href="#compare">
-                  了解教學特色
-                </a>
+                <ExternalLink className="button button-white">
+                  <Icon name="chat" size={19} /> LINE 預約課程諮詢
+                </ExternalLink>
+              </div>
+              <div className="hero-note">
+                <Icon name="check" size={15} /> 國中・高中・一對一個別化教學
               </div>
             </div>
-
             <div className="hero-visual">
-              <ParallaxCarousel
-                images={teachingImages}
-                imageWidth={450}
-                imageHeight={500}
-                gap={16}
-                parallaxIntensity={14}
-                dragSensitivity={1.1}
-                wheelSensitivity={0.8}
-                autoplaySpeed={6000}
-                loop
-                pauseOnHover
-                showProgress
-                className="hero-carousel"
-              />
-            </div>
-          </div>
-        </section>
-
-        <section id="compare" className="section compare-section">
-          <div className="container">
-            <div className="section-heading centered">
-              <h2>一對一教學，差別在哪裡</h2>
-            </div>
-
-            <div className="compare-table">
-              <div className="compare-header">
-                <div className="compare-label">比較項目</div>
-                <div className="ours-head">
-                  <span className="head-icon">
-                    <Icon name="check" />
-                  </span>
-                  <span>景美天龍</span>
-                </div>
-                <div className="theirs-head">
-                  <span>坊間常見</span>
-                </div>
-              </div>
-              {comparisons.map((item, index) => (
-                <div className="compare-row" key={item.title}>
-                  <div className="row-title">
-                    <span>{String(index + 1).padStart(2, '0')}</span>
-                    <i>
-                      <Icon name={item.icon} />
-                    </i>
-                    <strong>{item.title}</strong>
-                  </div>
-                  <div className="ours-cell">
-                    <span className="mobile-cell-label">景美天龍</span>
-                    <i>
-                      <Icon name="check" className="size-4" />
-                    </i>
-                    <strong>{item.ours}</strong>
-                  </div>
-                  <div className="theirs-cell">
-                    <span className="mobile-cell-label">坊間常見</span>
-                    <b>×</b>
-                    <span>{item.theirs}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="compare-note">「坊間常見」欄為部分補習方式的整理，各機構實際師生比例、教材與收費安排仍請以現場說明為準。</p>
-          </div>
-        </section>
-
-        <section id="one-on-one" className="section one-section">
-          <div className="container one-grid">
-            <div className="one-visual">
-              <div className="one-image-frame">
+              <div className="visual-caption">EVERY STUDENT. THEIR OWN WAY.</div>
+              <div className="school-photo hero-photo">
                 <img
-                  alt="老師與學生面對面進行個別教學"
-                  src="/images/one-on-one.jpg"
+                  src="/images/students.webp"
+                  alt="三位學生在明亮教室中一起討論課業"
+                  width="1200"
+                  height="896"
+                  fetchPriority="high"
                 />
               </div>
-              <div className="image-number">1:1</div>
-            </div>
-
-            <div className="one-copy">
-              <h2>什麼樣的學生，適合一對一教學？</h2>
-              <p className="one-intro">把時間與學費花在真正能提升成績的地方。透過個別教學，讓課堂時間更聚焦在孩子需要加強的地方。</p>
-              <div className="tags">
-                {suitableFor.map((item) => (
-                  <span key={item}>
-                    <Icon name="check" className="size-4" />
-                    {item}
-                  </span>
-                ))}
-              </div>
-              <div className="promise">
-                <span className="promise-icon">
-                  <Icon name="shield" />
+              <div className="visual-note">
+                <span>
+                  <Icon name="heart" />
                 </span>
                 <div>
-                  <p>
-                    不綁約、不強迫買斷堂數。無論短期衝刺或長期輔導，都能依照學生實際需求彈性安排。
-                  </p>
+                  理解每個不同，
+                  <br />
+                  <strong>陪伴每一步成長。</strong>
                 </div>
               </div>
-              <a className="button button-primary" href={LINE_URL} rel="noreferrer" target="_blank">
-                <Icon name="line" />
-                LINE 諮詢一對一
-                <Icon name="arrow" />
-              </a>
+              <div className="one-badge">
+                <strong>
+                  1<span>：</span>1
+                </strong>
+                <span>以你為中心的學習</span>
+              </div>
+              <span className="visual-spark">
+                <Icon name="spark" size={48} />
+              </span>
+            </div>
+          </div>
+          <div className="container values-strip">
+            {[
+              ["book", "觀念先行", "理解，比記住答案更重要"],
+              ["target", "適性教學", "讓努力用在真正需要的地方"],
+              ["heart", "用心陪伴", "看見每個學生的成長節奏"],
+            ].map(([icon, title, text]) => (
+              <div key={title}>
+                <span className="value-icon">
+                  <Icon name={icon} />
+                </span>
+                <div>
+                  <strong>{title}</strong>
+                  <p>{text}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="section about-section" id="about">
+          <div className="container about-grid" data-reveal>
+            <div>
+              <div className="kicker">01 / ABOUT TIAN LONG</div>
+              <h2>
+                不只是補習，
+                <br />
+                更在乎每一步的<span className="pink-underline">成長。</span>
+              </h2>
+              <div className="about-signature">
+                在地陪伴，用心教學。
+                <Icon name="spark" size={20} />
+              </div>
+            </div>
+            <div className="prose">
+              <p>景美天龍位於台北市文山區，專注於國中與高中階段的學科教育及升學輔導。</p>
+              <p>
+                我們相信，學習不該只是反覆練習與追趕進度，而是讓學生真正理解知識、建立觀念，並逐步培養獨立思考與解決問題的能力。
+              </p>
+              <p>
+                每個學生都有不同的學習方式與成長節奏。景美天龍重視師生互動、學習過程及個別需求，透過有系統的教學安排、觀念建立與題型練習，協助學生面對不同階段的學習挑戰。
+              </p>
+              <p>
+                我們希望每位來到天龍的學生，不只是為了下一次考試做準備，更能建立長期受用的學習能力。
+              </p>
             </div>
           </div>
         </section>
 
-        <LearningJourney />
-
-        <section id="courses" className="section courses-section">
-          <div className="container">
-            <div className="section-heading centered">
-              <h2>國高中課程</h2>
+        <section className="section courses-section" id="courses">
+          <div className="container" data-reveal>
+            <div className="section-heading">
+              <div>
+                <div className="kicker">02 / FIND YOUR PATH</div>
+                <h2>
+                  不同階段，<span>同樣用心。</span>
+                </h2>
+              </div>
+              <p>
+                從打穩基礎到進階突破，
+                <br />
+                每一段學習，都有適合的起點。
+              </p>
             </div>
             <div className="course-grid">
-              <article className="course-card junior">
-                <div className="course-top">
-                  <b>國中部</b>
+              <article className="course-card blue" id="junior">
+                <div className="card-top">
+                  <span className="icon-tile">
+                    <Icon name="book" size={29} />
+                  </span>
+                  <span>JUNIOR HIGH</span>
                 </div>
-                <div className="course-body">
-                  <div className="subjects">
-                    {['數學', '英文', '自然'].map((subject) => (
-                      <span key={subject}>{subject}</span>
-                    ))}
-                  </div>
-                  <ul>
-                    {[
-                      '理解觀念，不只反覆記憶答案',
-                      '結合題型練習與錯誤檢討',
-                      '依年級與程度討論合適安排',
-                    ].map((item) => (
-                      <li key={item}>
-                        <Icon name="check" />
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
+                <h3>國中部課程</h3>
+                <p className="course-lead">把觀念打穩，讓學習更有自信。</p>
+                <p>
+                  以英文、數學及自然等學科為核心，從基礎觀念、校內段考到會考準備，循序建立理解與解題能力。
+                </p>
+                <div className="tags">
+                  <span>國一・國二・國三</span>
+                  <span>基礎建立</span>
+                  <span>會考準備</span>
                 </div>
+                <ul className="course-points">
+                  <li>理解觀念，不只反覆記憶答案</li>
+                  <li>結合題型練習與錯誤檢討</li>
+                  <li>依年級與程度討論合適安排</li>
+                </ul>
+                <ExternalLink className="card-link">
+                  諮詢國中部課程 <Icon name="arrow" size={18} />
+                </ExternalLink>
               </article>
-              <article className="course-card senior">
-                <div className="course-top">
-                  <b>高中部</b>
+              <article className="course-card pink" id="senior">
+                <div className="card-top">
+                  <span className="icon-tile">
+                    <Icon name="cap" size={29} />
+                  </span>
+                  <span>SENIOR HIGH</span>
                 </div>
-                <div className="course-body">
-                  <div className="subjects">
-                    {['數學', '英文', '自然'].map((subject) => (
-                      <span key={subject}>{subject}</span>
-                    ))}
-                  </div>
-                  <ul>
-                    {[
-                      '觀念統整，銜接進階題型',
-                      '針對段考與升學目標規劃準備方向',
-                      '景美女中數學專班資訊歡迎洽詢',
-                    ].map((item) => (
-                      <li key={item}>
-                        <Icon name="check" />
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
+                <h3>高中部課程</h3>
+                <p className="course-lead">掌握學習方向，為理想踏實準備。</p>
+                <p>
+                  銜接高中英文、數學及自然等學科的深度，兼顧校內課業與升學準備，逐步培養進階思考與整合能力。
+                </p>
+                <div className="tags">
+                  <span>高一・高二・高三</span>
+                  <span>高中課業輔導</span>
+                  <span>升學準備</span>
                 </div>
+                <ul className="course-points">
+                  <li>觀念統整，銜接進階題型</li>
+                  <li>針對段考與升學目標規劃準備方向</li>
+                  <li>景美女中數學專班資訊歡迎洽詢</li>
+                </ul>
+                <ExternalLink className="card-link">
+                  諮詢高中部課程 <Icon name="arrow" size={18} />
+                </ExternalLink>
               </article>
             </div>
+            <p className="section-footnote">實際開班科目、時段與費用，請透過官方 LINE 洽詢。</p>
           </div>
         </section>
 
-        <section id="faq" className="section faq-section">
-          <div className="container faq-grid">
-            <div className="faq-copy">
-              <h2>常見問題</h2>
+        <section className="section individual-section" id="individual">
+          <div className="container">
+            <div className="individual-heading" data-reveal>
+              <div className="kicker">03 / ONE STUDENT. ONE UNIQUE PATH.</div>
+              <span className="section-pill">一對一個別化教學</span>
+              <h2>
+                <span className="sr-only">一對一個別化教學｜</span>讓教學，
+                <br className="mobile-only" />
+                真正回到<span className="pink-underline">學生身上。</span>
+              </h2>
+              <p>
+                不必勉強自己追上別人的速度，
+                <br className="mobile-only" />
+                找到適合自己的方法，才能走得更穩、更遠。
+              </p>
             </div>
-            <div className="accordion">
-              {faqs.map((faq, index) => {
-                const isOpen = openFaq === index
-                return (
-                  <div className={`faq-item ${isOpen ? 'open' : ''}`} key={faq.question}>
-                    <button
-                      aria-expanded={isOpen}
-                      onClick={() => setOpenFaq(isOpen ? -1 : index)}
-                      type="button"
-                    >
-                      <span>Q{index + 1}</span>
-                      <strong>{faq.question}</strong>
-                      <i>
-                        <Icon name="chevron" />
-                      </i>
-                    </button>
-                    {isOpen && (
-                      <div className="faq-answer">
-                        <span>A</span>
-                        <p>{faq.answer}</p>
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        </section>
-
-        <section id="contact" className="contact-section">
-          <div className="contact-pattern" />
-          <div className="container contact-inner">
-            <div className="contact-copy">
-              <h2>聯絡我們</h2>
-              <h4>別等到發成績單，才開始找方法</h4>
-              <div className="contact-actions">
-                <a className="button button-light" href={LINE_URL} rel="noreferrer" target="_blank">
-                  <Icon name="line" />
-                  LINE 諮詢
-                </a>
-                <a className="button button-ghost" href={PHONE_URL}>
-                  <Icon name="phone" />
-                  電話聯絡
-                </a>
-                <a className="button button-ghost" href={MAP_URL} rel="noreferrer" target="_blank">
-                  <Icon name="map" />
-                  Google 地圖導航
-                </a>
-                <a className="button button-ghost" href={FB_URL} rel="noreferrer" target="_blank">
-                  <Icon name="facebook" />
-                  FB 粉專
-                </a>
+            <div className="individual-intro" data-reveal>
+              <div className="teaching-visual">
+                <div className="school-photo">
+                  <img
+                    src="/images/one-on-one.webp"
+                    alt="老師與學生面對面進行一對一課業指導"
+                    width="1448"
+                    height="1086"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </div>
+                <div className="teaching-label">
+                  <Icon name="person" size={22} />
+                  <span>
+                    真正的一對一<strong>上台老師親自授課</strong>
+                  </span>
+                </div>
               </div>
+              <div className="prose">
+                <p>
+                  在團體課程中，學生經常需要配合共同的教學進度，但每位學生的理解能力、基礎程度與學習困難都不相同。
+                </p>
+                <p>
+                  有人需要重新建立基礎，有人已經掌握觀念，卻難以突破進階題型；也有人需要針對特定章節、段考範圍或個人弱點進行加強。
+                </p>
+                <p>因此，景美天龍規劃一對一個別化教學，讓教學內容更貼近學生的實際需求。</p>
+                <p>
+                  透過個別學習狀況了解、專屬課程安排、觀念解析與練習檢討，將學習時間集中在最需要改善的地方。
+                </p>
+                <p className="emphasis">
+                  一對一教學不是單純增加上課時間，而是希望讓每一次學習都更有方向。
+                </p>
+                <ExternalLink className="text-link">
+                  聊聊適合你的一對一課程 <Icon name="arrow" size={18} />
+                </ExternalLink>
+              </div>
+            </div>
+            <div className="features-heading" data-reveal>
+              <span>六個用心，為一個獨一無二的你。</span>
+              <span>THE DIFFERENCE IS PERSONAL</span>
+            </div>
+            <div className="feature-grid">
+              {features.map((feature, index) => (
+                <article
+                  className={`feature-card feature-${index + 1}`}
+                  key={feature.title}
+                  data-reveal
+                >
+                  <div className="feature-top">
+                    <span className="icon-tile">
+                      <Icon name={feature.icon} size={25} />
+                    </span>
+                    <span>特色 {String(index + 1).padStart(2, "0")}</span>
+                  </div>
+                  <h3>{feature.title}</h3>
+                  {feature.subtitle && <p className="feature-subtitle">{feature.subtitle}</p>}
+                  <p>{feature.text}</p>
+                  {feature.extra && <p>{feature.extra}</p>}
+                </article>
+              ))}
+            </div>
+            <div className="suitable-panel" data-reveal>
+              <div>
+                <div className="kicker">IS THIS FOR YOU?</div>
+                <h3>
+                  誰適合
+                  <br className="desktop-only" />
+                  一對一教學？
+                </h3>
+                <p>
+                  不需要先變得更好，
+                  <br />
+                  只需要找到適合的方法。
+                </p>
+              </div>
+              <ul>
+                {suitable.map((text) => (
+                  <li key={text}>
+                    <span>
+                      <Icon name="check" size={14} />
+                    </span>
+                    {text}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="individual-cta" data-reveal>
+              <Icon name="spark" size={26} />
+              <h3>
+                同樣的學習時間，
+                <br className="mobile-only" />
+                找到更適合自己的學習方向。
+              </h3>
+              <ExternalLink className="button button-primary">
+                <Icon name="chat" size={20} /> 諮詢一對一課程 <Icon name="arrow" size={18} />
+              </ExternalLink>
+            </div>
+          </div>
+        </section>
+
+        <section className="section faq-section" id="faq">
+          <div className="container faq-layout" data-reveal>
+            <div>
+              <div className="kicker">04 / GOOD QUESTIONS</div>
+              <h2>
+                你的疑問，
+                <br />
+                我們放在心上。
+              </h2>
+              <p>常見問題 FAQ</p>
+              <ExternalLink className="text-link">
+                還有其他問題？歡迎聊聊 <Icon name="arrow" size={17} />
+              </ExternalLink>
+            </div>
+            <div className="faq-list">
+              {faqs.map(([question, answer], index) => (
+                <details key={question}>
+                  <summary>
+                    <span className="question-number">Q{index + 1}</span>
+                    <span>{question}</span>
+                    <span className="faq-plus">
+                      <Icon name="plus" size={18} />
+                    </span>
+                  </summary>
+                  <div className="faq-answer">
+                    <p>{answer}</p>
+                  </div>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="contact-section section" id="contact">
+          <div className="container contact-grid" data-reveal>
+            <div className="contact-intro">
+              <div className="kicker">05 / LET’S TAKE THE NEXT STEP</div>
+              <h2>
+                你的下一步，
+                <br />
+                <span>從這裡開始。</span>
+              </h2>
+              <p>
+                不論是想打穩基礎、突破學習瓶頸，或尋找更適合自己的教學方式，都歡迎與景美天龍聯絡，讓我們一起找出適合的學習方向。
+              </p>
+              <ExternalLink className="button button-primary">
+                <Icon name="chat" size={20} /> LINE 課程諮詢 <Icon name="arrow" size={18} />
+              </ExternalLink>
+              <span className="contact-small">先聊聊學習需求，再一起找到方向。</span>
             </div>
             <div className="contact-card">
-              <Brand />
-              <div className="contact-divider" />
-              <div className="contact-detail">
-                <span><Icon name="map" /></span>
+              <span className="contact-tag">你的鄰里學習夥伴</span>
+              <h3>景美天龍</h3>
+              <p className="institution">天龍教育機構景美教室</p>
+              <address>
                 <div>
-                  <small>教室地址</small>
-                  <strong>台北市文山區樟新街9號1樓</strong>
+                  <Icon name="pin" size={20} />
+                  <ExternalLink href={MAP}>台北市文山區樟新街9號1樓</ExternalLink>
                 </div>
+                <div>
+                  <Icon name="phone" size={19} />
+                  <a href="tel:0286615550">02-8661-5550</a>
+                </div>
+              </address>
+              <div className="contact-buttons">
+                <ExternalLink className="contact-button">
+                  <Icon name="chat" size={18} /> LINE 課程諮詢
+                </ExternalLink>
+                <a className="contact-button" href="tel:0286615550">
+                  <Icon name="phone" size={18} /> 電話聯絡
+                </a>
+                <ExternalLink href={MAP} className="contact-button">
+                  <Icon name="pin" size={18} /> Google 地圖導航
+                </ExternalLink>
+                <ExternalLink href={FACEBOOK} className="contact-button">
+                  <Icon name="facebook" size={18} /> Facebook 粉絲專頁
+                </ExternalLink>
               </div>
-              <a className="contact-detail" href={PHONE_URL}>
-                <span><Icon name="phone" /></span>
-                <div>
-                  <small>聯絡電話</small>
-                  <strong>02-8661-5550</strong>
-                </div>
-              </a>
             </div>
           </div>
         </section>
       </main>
-
-      <footer className="site-footer">
-        <div className="container footer-inner">
-          <p><strong>景美天龍</strong>／天龍教育機構景美教室</p>
+      <footer>
+        <div className="container footer-main">
+          <Brand />
+          <p>理解每個不同，陪伴每一步成長。</p>
+          <a href="#home">回到頂端 ↑</a>
+        </div>
+        <div className="container footer-bottom">
+          <span>© {new Date().getFullYear()} 景美天龍・天龍教育機構景美教室</span>
+          <span>
+            台北市文山區樟新街9號1樓 <a href="tel:0286615550">02-8661-5550</a>
+          </span>
         </div>
       </footer>
-
-      <div className="mobile-sticky" aria-label="快速聯絡">
-        <a href={PHONE_URL}>
-          <Icon name="phone" />
-          <span>電話聯絡</span>
+      <div className="mobile-actions">
+        <a href="tel:0286615550" aria-label="電話聯絡景美天龍">
+          <Icon name="phone" size={20} />
         </a>
-        <a href={LINE_URL} rel="noreferrer" target="_blank">
-          <Icon name="line" />
-          <span>LINE 諮詢</span>
-        </a>
+        <ExternalLink>
+          <Icon name="chat" size={20} /> LINE 預約課程諮詢 <Icon name="arrow" size={17} />
+        </ExternalLink>
       </div>
     </div>
-  )
+  );
 }
-
-export default App
