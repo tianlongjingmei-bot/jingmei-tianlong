@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 const LINE = "https://line.me/ti/p/nzyn3LD2FN";
 const FACEBOOK = "https://www.facebook.com/Jingmeitianlong";
 const MAP = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("台北市文山區樟新街9號1樓")}`;
-const LOGO_SRC = "/jingmei-tianlong/jingmei-tianlong/jingmei-tianlong/images/tian-long-logo.webp";
+const LOGO_SRC = "/jingmei-tianlong/images/tian-long-logo.webp";
 
 function Icon({ name, size = 22 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
@@ -386,7 +386,7 @@ export default function App() {
               <div className="visual-caption">EVERY STUDENT. THEIR OWN WAY.</div>
               <div className="school-photo hero-photo">
                 <img
-                  src="/jingmei-tianlong/jingmei-tianlong/jingmei-tianlong/images/students.webp"
+                  src="/jingmei-tianlong/images/students.webp"
                   alt="三位學生在明亮教室中一起討論課業"
                   width="1200"
                   height="896"
@@ -555,7 +555,7 @@ export default function App() {
               <div className="teaching-visual">
                 <div className="school-photo">
                   <img
-                    src="/jingmei-tianlong/jingmei-tianlong/jingmei-tianlong/images/one-on-one.webp"
+                    src="/jingmei-tianlong/images/one-on-one.webp"
                     alt="老師與學生面對面進行一對一課業指導"
                     width="1448"
                     height="1086"
