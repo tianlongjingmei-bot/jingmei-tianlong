@@ -516,6 +516,7 @@ export default function App() {
                 <p>
                   銜接高中英文、數學及自然等學科的深度，兼顧校內課業與升學準備，逐步培養進階思考與整合能力。
                 </p>
+                <a href="https://jingmei-qiyu-english.axialhouse67.chatgpt.site/" target="_blank" rel="noopener noreferrer" style={{color:"#943955",fontWeight:700,textDecoration:"underline",textUnderlineOffset:"4px"}}>景美天龍琦遇英文｜高中英文與學測課程 ↗</a>
                 <div className="tags">
                   <span>高一・高二・高三</span>
                   <span>高中課業輔導</span>
